@@ -29,6 +29,10 @@ qdrant_storage/
 # Documentos de origem da ingestão (não versionar)
 /backend/data/
 
+# Configurações pessoais do Obsidian (o vault conhecimento/ é versionado, a config do app não)
+.obsidian/
+.trash/
+
 # Caches de ferramentas
 .ruff_cache/
 .pytest_cache/
