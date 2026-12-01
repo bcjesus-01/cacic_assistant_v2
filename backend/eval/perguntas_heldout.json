@@ -131,23 +131,26 @@
       [
         "3o",
         "terceiro",
-        "3 semestre"
+        "3 semestre",
+        "iii"
       ],
       [
         "5o",
         "quinto",
-        "5 semestre"
+        "5 semestre",
+        "v"
       ],
       [
         "8o",
         "oitavo",
-        "8 semestre"
+        "8 semestre",
+        "viii"
       ]
     ],
     "fonte_gabarito": "Resolução CONSEPE 11/2023, Art. 4º (tabela)",
     "perfil": "pdf",
     "origem": "bruno",
-    "queimado": false
+    "queimado": true
   },
   {
     "id": "ho-estagio-carga-2023",
