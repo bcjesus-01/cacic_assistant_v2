@@ -7,6 +7,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - ./conhecimento:/conhecimento:ro
       # Nomeado (não anônimo): recriar o contêiner reusa o mesmo volume em vez de criar um novo
       # órfão de ~6,5 GB cada vez (já aconteceu — ver "Armadilhas conhecidas" no CLAUDE.md).
       - backend_venv:/app/.venv

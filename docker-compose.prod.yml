@@ -11,6 +11,7 @@ services:
     volumes:
       # Cache dos modelos do Hugging Face: evita baixar o bge-m3 (~2 GB) a cada rebuild.
       - hf_cache:/root/.cache/huggingface
+      - ./conhecimento:/conhecimento:ro
     depends_on:
       postgres:
         condition: service_healthy

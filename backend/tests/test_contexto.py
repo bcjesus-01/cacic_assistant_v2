@@ -48,3 +48,12 @@ def test_nome_fonte_ausente():
 def test_montar_contexto_rotula_cada_trecho():
     texto = montar_contexto([doc("T1", "data/regimento.pdf"), doc("T2", "data/Estatuto_CACIC.pdf")])
     assert texto == "[Fonte: regimento]\nT1\n\n[Fonte: Estatuto CACIC]\nT2"
+
+
+def test_nome_fonte_prefere_titulo_da_nota():
+    meta = {"fonte": "conhecimento/disciplinas/CET-089.md", "titulo": "CET 089 – Teoria da Computação"}
+    assert nome_fonte(meta) == "CET 089 – Teoria da Computação"
+
+
+def test_nome_fonte_sem_titulo_usa_o_arquivo():
+    assert nome_fonte({"fonte": "data/Perguntas_Frequentes.pdf", "titulo": ""}) == "Perguntas Frequentes"
