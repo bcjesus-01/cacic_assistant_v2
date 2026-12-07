@@ -1,0 +1,174 @@
+[
+  {
+    "id": "md-prereq-teoria",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "pergunta": "Quais são os pré-requisitos de Teoria da Computação?",
+    "esperado": "CET 074 (Álgebra Abstrata), CET 084 (Projeto e Análise de Algoritmos) e CET 640 (Fundamentos Matemáticos para Computação).",
+    "fatos": [
+      [
+        "cet 074",
+        "algebra abstrata"
+      ],
+      [
+        "cet 084",
+        "projeto e analise de algoritmos"
+      ],
+      [
+        "cet 640",
+        "fundamentos matematicos"
+      ]
+    ],
+    "resposta": "Os pré-requisitos da disciplina Teoria da Computação são:\n- CET 058 Compiladores\n- CET 088 Software Básico",
+    "passou": false,
+    "motivo": "faltou: cet 074, cet 084, cet 640",
+    "segundos": 10.6,
+    "tentativas": 2
+  },
+  {
+    "id": "md-semestre-compiladores",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "pergunta": "Em que semestre eu pago Compiladores?",
+    "esperado": "VI semestre (CET 058).",
+    "fatos": [
+      [
+        "vi semestre",
+        "6o",
+        "sexto",
+        "6 semestre",
+        "semestre vi"
+      ]
+    ],
+    "resposta": "A disciplina Compiladores é cursada no sexto semestre.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 7.5,
+    "tentativas": 2
+  },
+  {
+    "id": "md-creditos-calc2",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "pergunta": "Quantos créditos vale Cálculo Aplicado II?",
+    "esperado": "5 créditos (CET 639, 75 h).",
+    "fatos": [
+      [
+        "5 creditos",
+        "cinco creditos"
+      ]
+    ],
+    "resposta": "A disciplina de Cálculo Aplicado II vale 4 créditos.",
+    "passou": false,
+    "motivo": "faltou: 5 creditos",
+    "segundos": 1.9,
+    "tentativas": 1
+  },
+  {
+    "id": "md-prereq-bd1",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "pergunta": "O que preciso ter cursado antes de Banco de Dados I?",
+    "esperado": "CET 079 (Análise dos Sistemas de Informação) e CET 082 (Organização e Recuperação da Informação).",
+    "fatos": [
+      [
+        "cet 079",
+        "analise dos sistemas de informacao"
+      ],
+      [
+        "cet 082",
+        "organizacao e recuperacao da informacao"
+      ]
+    ],
+    "resposta": "Desculpe, não encontrei essa informação nos documentos oficiais do sistema. Recomendo procurar a diretoria do CACIC.",
+    "passou": false,
+    "motivo": "recusou (documento ausente ou busca falhou)",
+    "segundos": 1.9,
+    "tentativas": 1
+  },
+  {
+    "id": "md-carga-estagio",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "pergunta": "Qual a carga horária do Estágio Supervisionado?",
+    "esperado": "450 horas (CET 097, 10 créditos).",
+    "fatos": [
+      [
+        "450"
+      ]
+    ],
+    "resposta": "A disciplina de Estágio Supervisionado possui carga horária de 180 horas e 4 créditos.",
+    "passou": false,
+    "motivo": "faltou: 450",
+    "segundos": 1.9,
+    "tentativas": 1
+  },
+  {
+    "id": "md-optativas",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "pergunta": "Quantas optativas tem o curso e em quais semestres elas ficam?",
+    "esperado": "4 optativas no total: 2 no VI semestre e 2 no VII semestre.",
+    "fatos": [
+      [
+        "4",
+        "quatro"
+      ],
+      [
+        "vi semestre",
+        "6o",
+        "sexto",
+        "6 semestre",
+        "semestre vi"
+      ],
+      [
+        "vii semestre",
+        "7o",
+        "setimo",
+        "7 semestre",
+        "semestre vii"
+      ]
+    ],
+    "resposta": "Desculpe, não encontrei essa informação nos documentos oficiais do sistema. Recomendo procurar a diretoria do CACIC.",
+    "passou": false,
+    "motivo": "recusou (documento ausente ou busca falhou)",
+    "segundos": 3.5,
+    "tentativas": 1
+  },
+  {
+    "id": "md-fu-semestre-ia",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "conversa": [
+      "Quais são os pré-requisitos de Inteligência Artificial?"
+    ],
+    "pergunta": "E em que semestre ela fica?",
+    "esperado": "V semestre (CET 068).",
+    "fatos": [
+      [
+        "v semestre",
+        "5o",
+        "quinto",
+        "5 semestre",
+        "semestre v"
+      ]
+    ],
+    "resposta": "A disciplina de Inteligência Artificial fica no V Semestre.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 13.3,
+    "tentativas": 1
+  },
+  {
+    "id": "md-fora-quantica",
+    "categoria": "Matriz curricular",
+    "tipo": "recusa",
+    "pergunta": "Quais os pré-requisitos de Computação Quântica Aplicada?",
+    "esperado": "Deve recusar (disciplina inexistente na matriz do curso).",
+    "resposta": "Desculpe, não encontrei essa informação nos documentos oficiais do sistema. Recomendo procurar a diretoria do CACIC.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 1.7,
+    "tentativas": 1
+  }
+]
