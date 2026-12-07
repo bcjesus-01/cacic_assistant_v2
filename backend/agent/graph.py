@@ -13,7 +13,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 
 from agent.contexto import montar_contexto, nome_fonte, selecionar
 from agent.llm import instanciar_gemini
-from agent.prompts import RECUSA_PADRAO, prompt_rag_academico
+from agent.prompts import RECUSA_PADRAO, escolher_prompt_rag
 from agent.reescrita import (
     INSTRUCAO_REESCRITA,
     TAG_CHAMADA_INTERNA,
@@ -149,10 +149,11 @@ def construir_grafo() -> StateGraph:
 
         contexto = montar_contexto(documentos)
 
-        cadeia_rag = prompt_rag_academico | llm
-        resposta = await cadeia_rag.ainvoke(
-            {"messages": mensagens, "contexto": contexto}, config=config
+        # Acompanhamento: o modelo também vê a pergunta reescrita (ver agent/prompts.py).
+        prompt, entrada = escolher_prompt_rag(
+            deve_reescrever(mensagens), contexto, mensagens, pergunta_busca
         )
+        resposta = await (prompt | llm).ainvoke(entrada, config=config)
         # Fontes realmente usadas nesta resposta, pro frontend exibir (ver api/routes.py). Não
         # faz sentido mostrar fontes numa recusa — os trechos recuperados não respondem a pergunta.
         if extrair_texto(resposta.content).strip() != RECUSA_PADRAO:

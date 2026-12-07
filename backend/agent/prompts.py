@@ -31,3 +31,29 @@ prompt_rag_academico = ChatPromptTemplate.from_messages([
     ("system", SISTEMA_PROMPT_RAG),
     ("placeholder", "{messages}"),
 ])
+# Em pergunta de acompanhamento ("e em que situação eu perderia esse auxílio?") o modelo via só
+# o histórico e a pergunta elíptica, e recusava mesmo com o trecho certo no contexto. Este
+# bloco mostra também a pergunta reescrita (a mesma usada na busca). Usado só quando
+# deve_reescrever é verdadeiro; ver docs/DECISOES.md.
+BLOCO_PERGUNTA_ATUAL = (
+    "\nPERGUNTA ATUAL (reescrita de forma completa a partir da conversa): {pergunta_atual}\n"
+    "Use o histórico da conversa só para entender a pergunta. "
+    "Responda à PERGUNTA ATUAL usando o contexto."
+)
+
+prompt_rag_acompanhamento = ChatPromptTemplate.from_messages([
+    ("system", SISTEMA_PROMPT_RAG + BLOCO_PERGUNTA_ATUAL),
+    ("placeholder", "{messages}"),
+])
+
+
+def escolher_prompt_rag(
+    acompanhamento: bool, contexto: str, mensagens: list, pergunta_busca: str
+) -> tuple:
+    """Devolve (prompt, entrada) da resposta RAG. Só o acompanhamento recebe a pergunta
+    reescrita (`pergunta_atual`)."""
+    entrada = {"messages": mensagens, "contexto": contexto}
+    if acompanhamento:
+        entrada["pergunta_atual"] = pergunta_busca
+        return prompt_rag_acompanhamento, entrada
+    return prompt_rag_academico, entrada

@@ -29,14 +29,13 @@ sys.path.insert(0, str(RAIZ / "eval"))
 
 from avaliar import MARCA_RECUSA, julgar, normalizar  # noqa: E402
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, trim_messages  # noqa: E402
-from langchain_core.prompts import ChatPromptTemplate  # noqa: E402
 from langchain_huggingface import HuggingFaceEmbeddings  # noqa: E402
 from langchain_qdrant import QdrantVectorStore  # noqa: E402
 
 from agent.contexto import montar_contexto, nome_fonte, selecionar  # noqa: E402
 from agent.historico import sem_recusas, ultimas_trocas  # noqa: E402
 from agent.llm import instanciar_gemini  # noqa: E402
-from agent.prompts import SISTEMA_PROMPT_RAG, prompt_rag_academico  # noqa: E402
+from agent.prompts import escolher_prompt_rag  # noqa: E402
 from agent.reescrita import (  # noqa: E402
     INSTRUCAO_REESCRITA,
     deve_reescrever,
@@ -52,14 +51,6 @@ IDS_PADRAO = [
 ]
 VARIANTES = ["atual", "reescrita", "reescrita_curto"]
 
-BLOCO_REESCRITA = (
-    "\nPERGUNTA ATUAL (reescrita de forma completa a partir da conversa): {pergunta_atual}\n"
-    "Use o histórico da conversa só para entender a pergunta. "
-    "Responda à PERGUNTA ATUAL usando o contexto."
-)
-prompt_reescrita = ChatPromptTemplate.from_messages(
-    [("system", SISTEMA_PROMPT_RAG + BLOCO_REESCRITA), ("placeholder", "{messages}")]
-)
 
 
 # Mesmos parâmetros de construir_grafo (agent/graph.py).
@@ -115,12 +106,11 @@ def eh_recusa(texto: str) -> bool:
 def preparar(variante: str, mensagens: list, contexto: str, pergunta_busca: str) -> tuple:
     """Devolve (prompt, entrada) da variante."""
     if variante == "atual":
-        return prompt_rag_academico, {"messages": mensagens, "contexto": contexto}
+        return escolher_prompt_rag(False, contexto, mensagens, pergunta_busca)
     recorte = mensagens
     if variante == "reescrita_curto":
         recorte = ultimas_trocas(sem_recusas(mensagens, eh_recusa), 1)
-    entrada = {"messages": recorte, "contexto": contexto, "pergunta_atual": pergunta_busca}
-    return prompt_reescrita, entrada
+    return escolher_prompt_rag(True, contexto, recorte, pergunta_busca)
 
 
 def invocar(variante: str, llm, mensagens: list, contexto: str, pergunta_busca: str) -> str:
