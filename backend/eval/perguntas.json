@@ -574,8 +574,8 @@
     "id": "md-carga-estagio",
     "categoria": "Matriz curricular",
     "tipo": "resposta",
-    "pergunta": "Qual a carga horária do Estágio Supervisionado?",
-    "esperado": "450 horas (CET 097, 10 créditos).",
+    "pergunta": "Qual a carga horária do Estágio Supervisionado na matriz 2012?",
+    "esperado": "450 horas na matriz 2012 (CET 097, 10 créditos); na matriz 2023 são 180 horas e 4 créditos.",
     "fatos": [
       [
         "450 h",
