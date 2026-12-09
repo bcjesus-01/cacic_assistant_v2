@@ -20,7 +20,7 @@ O aluno deve cumprir, no decorrer do curso, 200 horas de atividades complementar
 
 As disciplinas são classificadas em FB (Formação Básica) e FT (Formação Tecnológica); o Estágio Supervisionado é ES. O curso tem oito semestres; as cargas horárias dos oito semestres somam 3.300 h.
 
-As matrizes 2012 e 2023 têm as mesmas disciplinas obrigatórias, nos mesmos semestres, com as mesmas cargas horárias, créditos e pré-requisitos. A matriz 2023 acrescenta os Projetos Extensionistas Integradores I, II e III (curricularização da extensão) e troca as 200 h de atividades complementares por 120 h de atividades complementares mais 80 h de ação de extensão.
+As matrizes 2012 e 2023 têm as mesmas disciplinas obrigatórias, nos mesmos semestres e com os mesmos pré-requisitos. A diferença de carga está no Estágio Supervisionado: 450 h e 10 créditos na matriz 2012 (Resolução CONSEPE nº 88/2009); 180 h e 4 créditos na matriz 2023 (Resolução CONSEPE nº 12/2023). A matriz 2023 acrescenta os Projetos Extensionistas Integradores I, II e III (curricularização da extensão) e troca as 200 h de atividades complementares por 120 h de atividades complementares mais 80 h de ação de extensão.
 
 ---
 
@@ -150,4 +150,4 @@ Matriz curricular 2012 – Curso de Ciência da Computação (UESC)
 
 O fluxograma prevê quatro disciplinas optativas, de Formação Tecnológica (FT), com 60 h e 3 créditos cada: duas no VI semestre e duas no VII semestre.
 
-O Estágio Supervisionado ([[CET-097|CET 097 – Estágio Supervisionado]]) fica no VIII semestre, com 450 h e 10 créditos, e tem como pré-requisito [[CET-095|CET 095 – Engenharia de Software]]. O fluxograma também indica que o estágio pressupõe a conclusão do VI semestre; confirmar no regulamento de estágio.
+O Estágio Supervisionado ([[CET-097|CET 097 – Estágio Supervisionado]]) fica no VIII semestre e, na matriz 2012, tem 450 h e 10 créditos (Resolução CONSEPE nº 88/2009). Tem como pré-requisito [[CET-095|CET 095 – Engenharia de Software]]. O fluxograma também indica que o estágio pressupõe a conclusão do VI semestre; confirmar no regulamento de estágio.
