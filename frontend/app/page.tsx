@@ -1,6 +1,20 @@
 "use client";
 import { useState, useRef, useEffect, FormEvent, KeyboardEvent } from "react";
 import ReactMarkdown from "react-markdown";
+import {
+  aplicarEvento,
+  estadoInicial,
+  lerEvento,
+  mensagemHttp,
+  MENSAGEM_CONEXAO,
+  MENSAGEM_SEM_RESPOSTA,
+} from "./sse";
+
+class ErroHttp extends Error {
+  constructor(public status: number) {
+    super(`HTTP ${status}`);
+  }
+}
 
 type Message = {
   role: "user" | "assistant";
@@ -172,75 +186,17 @@ export default function Home() {
       });
 
       if (!response.ok || !response.body) {
-        throw new Error(`HTTP ${response.status}`);
+        throw new ErroHttp(response.status);
       }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
-      // Estado do stream em um objeto: é alterado dentro de handleEvent e lido no laço.
-      const stream = {
-        texto: "",
-        finished: false,
-        erro: "",
-        limite: false,
-        bloqueado: false,
-        fontes: [] as string[],
-      };
+      const stream = estadoInicial();
 
-      // Processa um evento SSE completo (bloco entre linhas em branco)
       const handleEvent = (rawEvent: string) => {
-        let nomeEvento = "message";
-        const linhasData: string[] = [];
-
-        for (const line of rawEvent.split(/\r?\n/)) {
-          if (line.startsWith("event:")) {
-            nomeEvento = line.slice(6).trim();
-          } else if (line.startsWith("data:")) {
-            const valor = line.slice(5);
-            linhasData.push(valor.startsWith(" ") ? valor.slice(1) : valor);
-          }
-        }
-        if (linhasData.length === 0) return;
-
-        const data = linhasData.join("\n");
-        if (data === "[DONE]") {
-          stream.finished = true;
-          return;
-        }
-
-        let conteudo = data;
-        try {
-          const parsed = JSON.parse(data); // o backend envia cada token como string JSON
-          if (typeof parsed === "string") conteudo = parsed;
-        } catch {
-          /* se não for JSON, usa o texto cru */
-        }
-
-        if (nomeEvento === "error") {
-          stream.erro = conteudo;
-        } else if (nomeEvento === "limite") {
-          // Conversa longa demais: não adianta "tentar novamente", precisa de "nova conversa".
-          stream.erro = conteudo;
-          stream.limite = true;
-        } else if (nomeEvento === "bloqueado") {
-          // Limite por IP ou teto diário: nem "tentar novamente" nem "nova conversa" ajudam
-          // (o bloqueio não é por conversa, é por IP/dia) — só a mensagem, sem botão de ação.
-          stream.erro = conteudo;
-          stream.bloqueado = true;
-        } else if (nomeEvento === "reset") {
-          // O modelo de reserva assumiu: descarta o texto parcial e recomeça.
-          stream.texto = "";
-        } else if (nomeEvento === "fontes") {
-          try {
-            const parsedFontes = JSON.parse(data);
-            if (Array.isArray(parsedFontes)) stream.fontes = parsedFontes;
-          } catch {
-            /* evento malformado: ignora, não afeta a resposta em si */
-          }
-        } else {
-          stream.texto += conteudo;
-        }
+        const ev = lerEvento(rawEvent);
+        if (ev) aplicarEvento(stream, ev.nome, ev.data);
       };
 
       while (!stream.finished) {
@@ -266,25 +222,23 @@ export default function Home() {
       if (!stream.finished && buffer.trim()) handleEvent(buffer);
 
       if (stream.erro) {
-        updateAssistant(
-          stream.texto ? `${stream.texto}\n\n${stream.erro}` : stream.erro
-        );
-        if (stream.limite) {
+        updateAssistant(stream.erro);
+        if (stream.tipoErro === "limite") {
           setLimiteAtingido(true);
-        } else if (stream.bloqueado) {
+        } else if (stream.tipoErro === "bloqueado") {
           setBloqueadoPorHoje(true);
         } else {
           setFalhou(true);
         }
       } else if (!stream.texto) {
-        updateAssistant("Não recebi resposta do servidor. Tente novamente.");
+        updateAssistant(MENSAGEM_SEM_RESPOSTA);
         setFalhou(true);
       } else {
         updateAssistant(stream.texto, { fontes: stream.fontes });
       }
     } catch (error) {
       console.error("Erro no chat:", error);
-      updateAssistant("Erro de conexão com o servidor. Verifique o backend.");
+      updateAssistant(error instanceof ErroHttp ? mensagemHttp(error.status) : MENSAGEM_CONEXAO);
       setFalhou(true);
     } finally {
       setIsLoading(false);
