@@ -48,3 +48,4 @@ backend/eval/resultados-*.json
 /docs/DECISOES.md
 /docs/ROADMAP.md
 /.claude/
+backups/
