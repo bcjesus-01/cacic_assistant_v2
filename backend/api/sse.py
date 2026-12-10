@@ -34,3 +34,9 @@ def sse(payload: str | list[str], event: str | None = None) -> str:
     # como array JSON, usado pelo evento "fontes").
     prefixo = f"event: {event}\n" if event else ""
     return f"{prefixo}data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+MENSAGEM_COTA = (
+    "O assistente atingiu o limite de uso do serviço de IA no momento. "
+    "Tente novamente em alguns minutos."
+)
+MENSAGEM_OCUPADO = "Muita gente perguntando agora. Tente de novo em cerca de um minuto."
