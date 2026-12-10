@@ -12,11 +12,18 @@ services:
       # Cache dos modelos do Hugging Face: evita baixar o bge-m3 (~2 GB) a cada rebuild.
       - hf_cache:/root/.cache/huggingface
       - ./conhecimento:/conhecimento:ro
+    healthcheck:
+      # start_period longo: o backend carrega o bge-m3 antes de responder.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 180s
     depends_on:
       postgres:
         condition: service_healthy
       qdrant:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
     networks:
       - cacic_network
@@ -45,8 +52,10 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - backend
-      - frontend
+      backend:
+        condition: service_started
+      frontend:
+        condition: service_started
     restart: unless-stopped
     networks:
       - cacic_network
@@ -69,9 +78,15 @@ services:
       - cacic_network
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.19.2
     volumes:
       - ./qdrant_data:/qdrant/storage
+    healthcheck:
+      # A imagem não tem curl; o entrypoint dela usa bash, então /dev/tcp serve de teste de porta.
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
     networks:
       - cacic_network
