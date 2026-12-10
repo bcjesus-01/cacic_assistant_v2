@@ -34,9 +34,9 @@ PG="cacic_teste_pg_$$"
 QD="cacic_teste_qdrant_$$"
 limpar() {
   if [ "$MANTER" = 1 ]; then
-    echo "Contêineres mantidos: $PG e $QD (docker rm -f $PG $QD)"
+    echo "Contêineres mantidos: $PG e $QD (docker rm -f -v $PG $QD)"
   else
-    docker rm -f "$PG" "$QD" >/dev/null 2>&1 || true
+    docker rm -f -v "$PG" "$QD" >/dev/null 2>&1 || true
   fi
 }
 trap limpar EXIT
