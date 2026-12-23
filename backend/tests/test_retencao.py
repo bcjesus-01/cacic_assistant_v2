@@ -12,7 +12,7 @@ def test_padroes_quando_env_vazio():
     assert PADROES == {
         "RETENCAO_USO_DIARIO_DIAS": 10,
         "RETENCAO_FEEDBACK_DIAS": 60,
-        "RETENCAO_SEM_RESPOSTA_DIAS": 180,
+        "RETENCAO_SEM_RESPOSTA_DIAS": 60,
         "RETENCAO_HISTORICO_DIAS": 90,
     }
 
@@ -43,6 +43,7 @@ def test_comandos_padrao():
     assert uso.sql_apagar == "DELETE FROM uso_diario WHERE dia < %s"
     assert uso.params == (date(2026, 11, 29),)
     assert ls[1].params == (AGORA - timedelta(days=60),)
+    assert ls[2].params == (AGORA - timedelta(days=60),)
     assert ls[1].sql_contar == "SELECT count(*) FROM feedback WHERE criado_em < %s"
     # checkpoints por último: as outras tabelas o consultam
     assert ls[-1].tabela == "checkpoints"

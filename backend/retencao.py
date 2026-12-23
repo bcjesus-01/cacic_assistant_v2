@@ -4,7 +4,7 @@
 Prazos em dias, por variável de ambiente; 0 = não apagar:
   RETENCAO_USO_DIARIO_DIAS=10        uso_diario (IP em texto)
   RETENCAO_FEEDBACK_DIAS=60          feedback
-  RETENCAO_SEM_RESPOSTA_DIAS=180     perguntas_sem_resposta
+  RETENCAO_SEM_RESPOSTA_DIAS=60      perguntas_sem_resposta
   RETENCAO_HISTORICO_DIAS=90         histórico do LangGraph (checkpoints)
 
 O histórico não tem coluna de data, mas cada checkpoint guarda `ts` (ISO 8601, UTC) dentro do
@@ -21,7 +21,7 @@ FUSO = ZoneInfo("America/Bahia")
 PADROES = {
     "RETENCAO_USO_DIARIO_DIAS": 10,
     "RETENCAO_FEEDBACK_DIAS": 60,
-    "RETENCAO_SEM_RESPOSTA_DIAS": 180,
+    "RETENCAO_SEM_RESPOSTA_DIAS": 60,
     "RETENCAO_HISTORICO_DIAS": 90,
 }
 
