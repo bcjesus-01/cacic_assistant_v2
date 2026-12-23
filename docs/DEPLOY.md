@@ -215,14 +215,14 @@ remoto (rclone, rsync para outra máquina, disco externo) ainda não foi definid
 
 `backend/limpar_dados.py` apaga dados pessoais vencidos (IP em `uso_diario`, feedback, perguntas
 sem resposta e histórico de conversa). Prazos, em dias (`0` = não apagar aquela categoria), por
-variável de ambiente no `.env`; os valores abaixo são os padrões, propostos e ainda sujeitos à
+variável de ambiente no `.env`; os valores abaixo são os padrões, ainda sujeitos à
 revisão formal de LGPD:
 
 | Variável | Padrão |
 | --- | --- |
-| `RETENCAO_USO_DIARIO_DIAS` | 30 |
-| `RETENCAO_FEEDBACK_DIAS` | 180 |
-| `RETENCAO_SEM_RESPOSTA_DIAS` | 180 |
+| `RETENCAO_USO_DIARIO_DIAS` | 10 |
+| `RETENCAO_FEEDBACK_DIAS` | 60 |
+| `RETENCAO_SEM_RESPOSTA_DIAS` | 60 |
 | `RETENCAO_HISTORICO_DIAS` | 90 |
 
 ```bash
