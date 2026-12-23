@@ -12,6 +12,13 @@ import psycopg
 logger = logging.getLogger(__name__)
 DB_URI = os.environ["DATABASE_URL"]
 
+# Migração idempotente para tabelas criadas sem a data (retenção, ver retencao.py). Em tabela
+# antiga, as linhas existentes ficam com a data da migração (now()), não a data real de origem:
+# elas só passam a expirar a contar de agora.
+_ADD_CRIADO_EM = (
+    "ALTER TABLE {tabela} ADD COLUMN IF NOT EXISTS criado_em TIMESTAMPTZ NOT NULL DEFAULT now()"
+)
+
 
 async def salvar_feedback(thread_id: str, pergunta: str, resposta: str, util: bool) -> None:
     try:
@@ -26,6 +33,7 @@ async def salvar_feedback(thread_id: str, pergunta: str, resposta: str, util: bo
                     criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
                 )"""
             )
+            await conn.execute(_ADD_CRIADO_EM.format(tabela="feedback"))
             await conn.execute(
                 "INSERT INTO feedback (thread_id, pergunta, resposta, util) "
                 "VALUES (%s, %s, %s, %s)",
@@ -46,6 +54,7 @@ async def registrar_recusa(thread_id: str, pergunta: str) -> None:
                     criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
                 )"""
             )
+            await conn.execute(_ADD_CRIADO_EM.format(tabela="perguntas_sem_resposta"))
             await conn.execute(
                 "INSERT INTO perguntas_sem_resposta (thread_id, pergunta) VALUES (%s, %s)",
                 (thread_id, pergunta),

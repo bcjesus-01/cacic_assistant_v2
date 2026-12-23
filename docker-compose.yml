@@ -7,6 +7,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - ./conhecimento:/conhecimento:ro
       # Nomeado (não anônimo): recriar o contêiner reusa o mesmo volume em vez de criar um novo
       # órfão de ~6,5 GB cada vez (já aconteceu — ver "Armadilhas conhecidas" no CLAUDE.md).
       - backend_venv:/app/.venv
@@ -18,11 +19,18 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/cacic_db
       QDRANT_URL: http://qdrant:6333
+    healthcheck:
+      # start_period longo: o backend carrega o bge-m3 antes de responder.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 180s
     depends_on:
       postgres:
         condition: service_healthy
       qdrant:
-        condition: service_started
+        condition: service_healthy
     networks:
       - cacic_network
 
@@ -64,11 +72,17 @@ services:
       - cacic_network
 
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.19.2
     ports:
       - "127.0.0.1:6333:6333"
     volumes:
       - ./qdrant_data:/qdrant/storage
+    healthcheck:
+      # A imagem não tem curl; o entrypoint dela usa bash, então /dev/tcp serve de teste de porta.
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     networks:
       - cacic_network
 

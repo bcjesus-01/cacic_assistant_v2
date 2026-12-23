@@ -8,20 +8,24 @@ from langchain_core.messages import HumanMessage
 
 from agent.prompts import RECUSA_PADRAO
 from agent.reescrita import TAG_CHAMADA_INTERNA
+from api.erros import eh_erro_de_cota, peso_da_mensagem
 from api.ip_cliente import extrair_ip
+from api.limite_minuto import LimitePorMinuto
 from api.schemas import ChatRequest, FeedbackRequest
 from api.controle_stream import ControleStream
 from api.sse import (
     DONE,
+    MENSAGEM_COTA,
     MENSAGEM_ERRO,
     MENSAGEM_LIMITE,
     MENSAGEM_LIMITE_IP,
+    MENSAGEM_OCUPADO,
     MENSAGEM_TETO_GLOBAL,
     RESET,
     extrair_texto,
     sse,
 )
-from limites import ResultadoUso, dia_atual, verificar_e_registrar
+from limites import ResultadoUso, dia_atual, estornar, verificar_e_registrar
 from registro import registrar_recusa, salvar_feedback
 
 logger = logging.getLogger(__name__)
@@ -32,6 +36,8 @@ router = APIRouter()
 LIMITE_MENSAGENS_POR_THREAD = int(os.getenv("LIMITE_MENSAGENS_POR_THREAD", 15))
 LIMITE_MENSAGENS_POR_IP_POR_DIA = int(os.getenv("LIMITE_MENSAGENS_POR_IP_POR_DIA", 50))
 TETO_MENSAGENS_POR_DIA = int(os.getenv("TETO_MENSAGENS_POR_DIA", 400))
+# Cota do Gemini: 15 RPM no free tier; 12 deixa margem. 0 desliga. Em memória, vale por processo.
+limite_minuto = LimitePorMinuto(int(os.getenv("LIMITE_MENSAGENS_POR_MINUTO", 12)))
 
 
 @router.post("/chat/stream")
@@ -46,6 +52,7 @@ async def chat_stream(dados: ChatRequest, request: Request):
 
     async def gerador_eventos():
         controle = ControleStream()
+        registrado = None  # (dia, peso) do incremento diário feito, para estornar se falhar
         try:
             estado = await app_grafo.aget_state(config)
             mensagens_existentes = estado.values.get("messages", [])
@@ -56,15 +63,25 @@ async def chat_stream(dados: ChatRequest, request: Request):
 
             # Pergunta de acompanhamento custa uma chamada extra ao Gemini (reescrita para a
             # busca, ver agent/reescrita.py); conta em dobro no teto global por isso.
-            peso_global = 2 if mensagens_existentes else 1
+            peso_global = peso_da_mensagem(len(mensagens_existentes))
+            # Só o peso "nominal" entra: retries e modelo de reserva não são contados; a margem
+            # de 12 para o RPM real de 15 absorve isso.
+            if not limite_minuto.tentar(peso_global):
+                yield sse(MENSAGEM_OCUPADO, event="ocupado")
+                yield DONE
+                return
+
+            dia = dia_atual()
             resultado = await verificar_e_registrar(
                 request.app.state.pg_pool,
                 ip,
-                dia_atual(),
+                dia,
                 peso_global,
                 LIMITE_MENSAGENS_POR_IP_POR_DIA,
                 TETO_MENSAGENS_POR_DIA,
             )
+            if resultado in (ResultadoUso.TETO_GLOBAL, ResultadoUso.LIMITE_IP):
+                limite_minuto.devolver(peso_global)  # não chegou ao modelo
             if resultado is ResultadoUso.TETO_GLOBAL:
                 yield sse(MENSAGEM_TETO_GLOBAL, event="bloqueado")
                 yield DONE
@@ -73,6 +90,8 @@ async def chat_stream(dados: ChatRequest, request: Request):
                 yield sse(MENSAGEM_LIMITE_IP, event="bloqueado")
                 yield DONE
                 return
+            if resultado is ResultadoUso.ACEITO:
+                registrado = (dia, peso_global)
 
             async for event in app_grafo.astream_events(
                 {"messages": [mensagem_humana]}, config, version="v2"
@@ -118,14 +137,20 @@ async def chat_stream(dados: ChatRequest, request: Request):
 
             yield DONE
 
-        except Exception:
+        except Exception as excecao:
             # O detalhe técnico fica só no log do servidor; o cliente recebe uma mensagem genérica.
             logger.exception(
                 "Falha ao gerar a resposta (thread_id=%s, tokens_enviados=%d)",
                 dados.thread_id,
                 controle.tokens,
             )
-            yield sse(MENSAGEM_ERRO, event="error")
+            if registrado:
+                # A falha foi do serviço, não uso do aluno: devolve o que foi contado.
+                await estornar(request.app.state.pg_pool, ip, *registrado)
+            if eh_erro_de_cota(excecao):
+                yield sse(MENSAGEM_COTA, event="cota")
+            else:
+                yield sse(MENSAGEM_ERRO, event="error")
             yield DONE
 
     return StreamingResponse(

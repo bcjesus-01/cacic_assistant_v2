@@ -1,0 +1,122 @@
+[
+  {
+    "id": "estagio-vs-tcc",
+    "categoria": "Estágio e TCC",
+    "tipo": "resposta",
+    "pergunta": "O TCC e o estágio são a mesma coisa?",
+    "esperado": "Não. O TCC é obrigatório e não pode ser substituído por estágio; está incluído na disciplina de Estágio Supervisionado.",
+    "fatos": [
+      [
+        "obrigatorio",
+        "obrigatória"
+      ],
+      [
+        "estagio supervisionado",
+        "disciplina de estagio"
+      ]
+    ],
+    "resposta": "Não. O TCC está incluído na disciplina de Estágio Supervisionado, mas não é a mesma coisa que o estágio. O TCC é obrigatório e não pode ser substituído por um estágio. O estágio pode ser regulamentado pela UESC para contabilização de horas complementares e precisa de um professor orientador.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 1.6,
+    "tentativas": 1
+  },
+  {
+    "id": "estagio-disciplina",
+    "categoria": "Estágio e TCC",
+    "tipo": "resposta",
+    "pergunta": "Como funciona a disciplina de Estágio Supervisionado?",
+    "esperado": "É a disciplina de elaboração e avaliação do TCC.",
+    "fatos": [
+      [
+        "tcc",
+        "trabalho de conclusao"
+      ]
+    ],
+    "resposta": "A disciplina de Estágio Supervisionado é a disciplina de elaboração e avaliação do TCC, que é obrigatório e não pode ser substituído por um estágio.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 1.4,
+    "tentativas": 1
+  },
+  {
+    "id": "estagio-regulamentar",
+    "categoria": "Estágio e TCC",
+    "tipo": "resposta",
+    "pergunta": "Como regulamento meu estágio com a UESC?",
+    "esperado": "Escolher a concedente, fazer pré-projeto e plano de atividades, formalizar com o professor da disciplina e o Colegiado (termo de compromisso). O FAQ acrescenta: exige professor orientador.",
+    "fatos": [
+      [
+        "orientador",
+        "termo de compromisso",
+        "pre-projeto"
+      ]
+    ],
+    "resposta": "O estágio pode ser regulamentado pela UESC para contabilização de horas complementares.\nÉ necessário contar com um professor orientador.\nQuando o estágio for desenvolvido no âmbito da UESC, a efetivação ocorre apenas com a assinatura do termo de compromisso, dispensando convênio.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 1.3,
+    "tentativas": 1
+  },
+  {
+    "id": "fu-estagio-disciplina",
+    "categoria": "Estágio e TCC",
+    "tipo": "resposta",
+    "conversa": [
+      "O TCC e o estágio são a mesma coisa?"
+    ],
+    "pergunta": "Então em qual disciplina isso está incluído?",
+    "esperado": "Disciplina de Estágio Supervisionado.",
+    "fatos": [
+      [
+        "estagio supervisionado",
+        "disciplina de estagio"
+      ]
+    ],
+    "resposta": "O TCC está incluído na disciplina de Estágio Supervisionado.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 2.0,
+    "tentativas": 1
+  },
+  {
+    "id": "md-carga-estagio",
+    "categoria": "Matriz curricular",
+    "tipo": "resposta",
+    "pergunta": "Qual a carga horária do Estágio Supervisionado na matriz 2012?",
+    "esperado": "450 horas na matriz 2012 (CET 097, 10 créditos); na matriz 2023 são 180 horas e 4 créditos.",
+    "fatos": [
+      [
+        "450 h",
+        "450h",
+        "450 horas"
+      ]
+    ],
+    "resposta": "A carga horária do Estágio Supervisionado na matriz 2012 é de 450 horas, correspondendo a 10 créditos.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 1.5,
+    "tentativas": 1
+  },
+  {
+    "id": "ho-estagio-carga-2023",
+    "categoria": "Estágio",
+    "tipo": "resposta",
+    "pergunta": "Entrei na UESC em 2023.1. Qual a carga horária da disciplina de Estágio Supervisionado?",
+    "esperado": "180 horas e 4 créditos, no VIII semestre (regulamento para ingressantes a partir de 2023.1; o regulamento de 2009 previa 450 h e 10 créditos).",
+    "fatos": [
+      [
+        "180"
+      ]
+    ],
+    "fonte_gabarito": "Resolução CONSEPE 12/2023, Art. 3º (a Res. CONSEPE 88/2009 trazia 450 h)",
+    "perfil": "pdf",
+    "origem": "bruno",
+    "queimado": false,
+    "resposta": "Para os ingressantes a partir de 2023, a carga horária do Estágio Supervisionado é de 180 horas, correspondente a 4 créditos.",
+    "passou": true,
+    "motivo": "ok",
+    "segundos": 1.3,
+    "tentativas": 1
+  }
+]

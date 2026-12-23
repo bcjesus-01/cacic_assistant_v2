@@ -19,6 +19,7 @@ IP_GLOBAL = "__global__"  # linha-sentinela: guarda o total do dia, somando todo
 
 class ResultadoUso(Enum):
     ACEITO = "aceito"
+    NAO_VERIFICADO = "nao_verificado"  # Postgres falhou: passou sem contar (não estornar)
     LIMITE_IP = "limite_ip"
     TETO_GLOBAL = "teto_global"
 
@@ -59,8 +60,12 @@ async def verificar_e_registrar(
     teto_global: int,
 ) -> ResultadoUso:
     """Incrementa os dois contadores (IP real e a linha-sentinela global) e decide; sempre
-    incrementa primeiro e decide depois, então nunca subconta. Falha ao acessar o Postgres
-    deixa passar: o checkpointer do LangGraph já depende do Postgres, então se ele estiver
+    incrementa primeiro e decide depois, então nunca subconta.
+
+    Se o Postgres falhar aqui, o comportamento é fail-open (deixa passar, com aviso no log):
+    disponibilidade pesa mais que o controle de uso, e o teto do próprio Gemini continua
+    protegendo a cota (o pior caso é o serviço devolver 429, tratado como evento `cota`).
+    Além disso o checkpointer do LangGraph também depende do Postgres, então se ele estiver
     fora do ar o chat já não funciona de qualquer jeito (mesmo princípio de registro.py)."""
     try:
         async with pool.connection() as conn:
@@ -72,5 +77,22 @@ async def verificar_e_registrar(
             return ResultadoUso.LIMITE_IP
         return ResultadoUso.ACEITO
     except Exception:
-        logger.exception("Falha ao verificar limite de uso diário (ip=%s)", ip)
-        return ResultadoUso.ACEITO
+        logger.warning(
+            "Falha ao verificar limite de uso diário (ip=%s); deixando passar", ip, exc_info=True
+        )
+        return ResultadoUso.NAO_VERIFICADO
+
+
+async def estornar(pool: AsyncConnectionPool, ip: str, dia: date, peso_global: int) -> None:
+    """Devolve o que `verificar_e_registrar` contou, quando a resposta falhou por erro do
+    serviço (cota, 503, timeout). Nunca fica abaixo de 0. Tolerante a falha: só registra no log."""
+    try:
+        async with pool.connection() as conn:
+            for chave, peso in ((ip, 1), (IP_GLOBAL, peso_global)):
+                await conn.execute(
+                    "UPDATE uso_diario SET mensagens = GREATEST(mensagens - %s, 0) "
+                    "WHERE dia = %s AND ip = %s",
+                    (peso, dia, chave),
+                )
+    except Exception:
+        logger.warning("Falha ao estornar uso diário (ip=%s)", ip, exc_info=True)

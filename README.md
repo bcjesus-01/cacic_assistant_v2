@@ -13,9 +13,11 @@ Chatbot baseado em **RAG (Retrieval-Augmented Generation)** que responde dúvida
 - Agente modelado como grafo de estados no LangGraph, com roteamento entre RAG acadêmico e conversa geral.
 - Memória de conversa por sessão, persistida em PostgreSQL (`AsyncPostgresSaver`).
 - Streaming de respostas com SSE (FastAPI) e consumo com `fetch` + `ReadableStream` (Next.js).
+- Base de conhecimento em notas Markdown (matriz curricular e disciplinas) versionada em `conhecimento/`, ao lado dos PDFs institucionais.
 - Conjunto de avaliação com perguntas reais dos alunos e script que mede a taxa de acerto.
 - Feedback útil/não útil por resposta e registro de perguntas sem resposta, para decisões sobre o FAQ virem de dados reais.
-- Limites de uso (por conversa, por IP e teto diário) para proteger a cota grátis do Gemini.
+- Limites de uso (por conversa, por IP, por minuto e teto diário) para proteger a cota grátis do Gemini.
+- Rotinas de operação: retenção de dados pessoais (LGPD) e backup do Postgres e do Qdrant.
 - Toda a solução containerizada com Docker Compose.
 
 ## Arquitetura
@@ -45,7 +47,7 @@ flowchart LR
     end
 ```
 
-**Ingestão:** o script `backend/etl_pipeline.py` faz a carga inicial: lê os PDFs da pasta `data/`, converte cada um em Markdown com `pymupdf4llm` (preservando tabelas e estrutura), divide o texto em trechos, gera os embeddings com o `bge-m3` e grava os vetores na coleção `cacic_docs` do Qdrant. O `backend/adicionar_docs.py` acrescenta (ou remove) documentos depois, sem recriar a coleção, e também indexa arquivos Markdown curados, como o `docs/FAQ_CACIC.md`.
+**Ingestão:** o script `backend/etl_pipeline.py` faz a carga inicial: lê as notas de `conhecimento/` e os PDFs da pasta `data/` (pulando os `RESULTADO_*.pdf` e o Fluxograma, que as notas substituem; aborta se a pasta de notas não existir), converte cada um em Markdown com `pymupdf4llm` (preservando tabelas e estrutura), divide o texto em trechos, gera os embeddings com o `bge-m3` e grava os vetores na coleção `cacic_docs` do Qdrant. O `backend/adicionar_docs.py` acrescenta (ou remove) documentos depois, sem recriar a coleção, e também indexa arquivos Markdown curados, como o `docs/FAQ_CACIC.md`, e pastas de notas, como `conhecimento/`.
 
 **Fluxo de uma pergunta:**
 
@@ -78,6 +80,7 @@ cacic_assistant_v2/
 ├── Caddyfile                 # proxy reverso de produção: /api/* -> backend, resto -> frontend (mesmo host)
 ├── .env.example
 ├── .github/workflows/ci.yml  # CI: lint (Ruff), testes (pytest) e checagem de sintaxe
+├── conhecimento/             # vault Obsidian versionado: matriz/ (2 notas) e disciplinas/ (47 notas)
 ├── docs/
 │   ├── FAQ_CACIC.md          # FAQ curado: um par pergunta/resposta por seção
 │   └── DEPLOY.md             # roteiro de deploy (Ubuntu/x86_64, testado na Hetzner Cloud)
@@ -88,11 +91,15 @@ cacic_assistant_v2/
 │   ├── etl_pipeline.py       # carga inicial: PDFs -> Markdown -> chunks -> Qdrant (recria a coleção)
 │   ├── adicionar_docs.py     # adiciona/remove documentos sem recriar a coleção (PDF ou .md curado)
 │   ├── curados.py            # divide documentos curados em seções (lógica pura)
+│   ├── notas.py              # lê as notas de conhecimento/ (frontmatter + seções '---'; lógica pura)
+│   ├── ingestao.py           # transforma as notas em trechos para o índice (lógica pura)
 │   ├── regulamentos.py       # divide resoluções/editais por artigo/seção antes do chunking (pura)
 │   ├── versionamento.py      # hash + manifesto dos documentos indexados (lógica pura)
 │   ├── verificar_documentos.py  # relatório só leitura: documentos novos, que mudaram ou foram removidos
 │   ├── registro.py           # feedback e perguntas sem resposta, em Postgres (tolerante a falha)
-│   ├── limites.py            # limite por IP e teto diário, em Postgres (tolerante a falha)
+│   ├── limites.py            # limite por IP e teto diário, em Postgres (tolerante a falha; estorna se o Gemini falhar)
+│   ├── retencao.py           # prazos de retenção e SQL de limpeza (lógica pura)
+│   ├── limpar_dados.py       # apaga dados pessoais vencidos (--dry-run só conta)
 │   ├── pytest.ini
 │   ├── ruff.toml
 │   ├── api/
@@ -100,6 +107,8 @@ cacic_assistant_v2/
 │   │   ├── schemas.py        # validação do request (ChatRequest, FeedbackRequest)
 │   │   ├── sse.py            # formatação dos eventos SSE
 │   │   ├── controle_stream.py # decide quando acionar o modelo de reserva (lógica pura)
+│   │   ├── limite_minuto.py  # limite global por minuto, em memória (lógica pura)
+│   │   ├── erros.py          # reconhece erro de cota (429) do Gemini (lógica pura)
 │   │   └── ip_cliente.py     # extrai o IP do cliente a partir dos headers (lógica pura)
 │   ├── agent/
 │   │   ├── graph.py          # construir_grafo(): roteador, RAG, conversa geral (fábrica, chamada no lifespan)
@@ -114,9 +123,11 @@ cacic_assistant_v2/
 │   │   ├── avaliar.py             # roda as perguntas no backend e calcula a taxa de acerto (--rodadas N)
 │   │   ├── classificar_erros.py   # classifica falhas do held-out em busca, resposta ou documento
 │   │   ├── diagnosticar.py        # mostra os trechos que a busca devolve para uma pergunta
+│   │   ├── diagnosticar_acompanhamento.py # compara variantes do prompt em perguntas de acompanhamento (chama o Gemini)
+│   │   ├── subir_backend_avaliacao.sh # sobe o backend local com a chave Gemini de avaliação (outro projeto)
 │   │   └── historico/             # resultados guardados como evidência (linha de base e final)
-│   └── tests/                # roteamento, SSE, validação, contexto, reescrita, limites e documentos curados
-├── data_pipeline/            # módulos em evolução (chunking semântico, reranking)
+│   └── tests/                # roteamento, SSE, validação, contexto, reescrita, limites, retenção, notas e documentos curados
+├── data_pipeline/            # protótipo antigo, não usado pelo backend (chunking semântico e um reranker guardado para teste futuro)
 │   ├── pyproject.toml
 │   ├── uv.lock
 │   ├── extractor.py
@@ -125,6 +136,8 @@ cacic_assistant_v2/
 │   ├── vector_store.py
 │   └── reranker.py
 ├── scripts/
+│   ├── backup.sh             # backup: pg_dump + snapshot da coleção do Qdrant
+│   ├── restaurar_backup.sh   # teste de restauração em contêineres temporários
 │   └── listar_modelos.py     # utilitário: lista os modelos disponíveis na API do Gemini
 └── frontend/
     └── app/
@@ -161,7 +174,7 @@ Na primeira execução, o modelo `bge-m3` é baixado do Hugging Face, então o b
 
 ### 3. Indexar os documentos
 
-Coloque os PDFs institucionais na pasta `backend/data/` (ela não faz parte do repositório) e, com o Qdrant no ar (acessível em `localhost:6333`), execute a carga inicial a partir da pasta `backend/`:
+As notas de `conhecimento/` fazem parte do repositório; os PDFs institucionais, não: coloque-os na pasta `backend/data/`. Com o Qdrant no ar (acessível em `localhost:6333`), execute a carga inicial a partir da pasta `backend/`:
 
 ```bash
 cd backend
@@ -170,21 +183,28 @@ mkdir -p data                # copie os PDFs para cá
 uv run python etl_pipeline.py
 ```
 
-O script usa a variável `QDRANT_URL` (padrão `http://localhost:6333`) e grava os vetores na coleção `cacic_docs`. **Atenção:** ele apaga e recria a coleção; use-o só na carga inicial.
+O script usa a variável `QDRANT_URL` (padrão `http://localhost:6333`) e grava os vetores na coleção `cacic_docs`. Ele indexa as notas de `conhecimento/` e os PDFs de `data/`, exceto os `RESULTADO_*.pdf` e o Fluxograma (substituídos pelas notas), e aborta antes de apagar qualquer coisa se a pasta `conhecimento/` não existir. **Atenção:** ele apaga e recria a coleção; use-o só na carga inicial.
 
 Para incluir documentos depois, sem reprocessar os demais:
 
 ```bash
 uv run python adicionar_docs.py data/novo_documento.pdf   # PDF
 uv run python adicionar_docs.py ../docs/FAQ_CACIC.md      # Markdown curado
+uv run python adicionar_docs.py ../conhecimento           # pasta: todas as notas .md
 uv run python adicionar_docs.py --remover "data/antigo.pdf"
 ```
 
-Reexecutar o comando no mesmo arquivo substitui os trechos antigos dele (a identificação da fonte é `data/<nome do arquivo>`). Para atualizar um documento, mantenha o nome do arquivo. O backend não precisa ser reiniciado: ele consulta o Qdrant a cada pergunta.
+Reexecutar o comando no mesmo arquivo substitui os trechos antigos dele (a identificação da fonte é `data/<nome do arquivo>`). Para atualizar um documento, mantenha o nome do arquivo. O backend não precisa ser reiniciado: ele consulta o Qdrant a cada pergunta. Dentro do contêiner do backend, o comando para as notas é `python adicionar_docs.py /conhecimento` (os arquivos de Compose montam `./conhecimento` em `/conhecimento`, somente leitura).
+
+#### Base de conhecimento em notas (`conhecimento/`)
+
+`conhecimento/` é um vault do Obsidian versionado: `matriz/` (2 notas, matrizes 2012 e 2023) e `disciplinas/` (47 notas, uma por disciplina). Cada nota tem frontmatter (código, matriz, fonte oficial) e seções separadas por `---`, que viram um trecho de busca cada. `backend/notas.py` lê as notas e `backend/ingestao.py` as transforma em trechos; a fonte de cada trecho é o caminho relativo, como `conhecimento/disciplinas/CET-089.md`. Para corrigir uma disciplina, edite a nota e rode `adicionar_docs.py` na pasta de novo.
 
 #### Conteúdo curado (FAQ)
 
 O `docs/FAQ_CACIC.md` reúne as perguntas mais frequentes dos estudantes, com um par de pergunta e resposta por seção, separadas por linhas `---`. Cada seção vira um único trecho de busca, o que evita misturar assuntos. Isso importa porque, em um FAQ comum, o trecho que lista só as perguntas ganha da resposta na busca por similaridade, e o assistente recusa a pergunta mesmo com a resposta na base. Como o FAQ é a fonte mais atual, o prompt manda preferi-lo quando um regulamento mais antigo o contradiz (por exemplo, o regimento descreve a segunda chamada como requerimento ao Departamento, e o procedimento atual é pelo processo SEI).
+
+Se mudar dependências (`pyproject.toml`/`uv.lock`; a `llama-parse` saiu do projeto), em desenvolvimento o volume nomeado `backend_venv` esconde o `.venv` da imagem nova: remova o contêiner e o volume (`docker rm -f cacic_assistant_v2_backend_1` e `docker volume rm cacic_assistant_v2_backend_venv`) antes de `docker-compose build backend`.
 
 ### 4. Acessar
 
@@ -202,14 +222,22 @@ Os testes cobrem a regra de roteamento, a formatação dos eventos SSE (incluind
 
 ## Avaliação
 
-O assistente é avaliado com um conjunto de perguntas reais dos estudantes (`backend/eval/perguntas.json`). Cada pergunta tem a resposta esperada e os fatos que a resposta precisa conter; há também perguntas fora do escopo, em que o correto é recusar. Um item pode ter um campo opcional `conversa`, com mensagens anteriores enviadas na mesma conversa antes da pergunta avaliada — simula uma pergunta de acompanhamento (ex.: "e para a matriz 2012?").
+O assistente é avaliado com um conjunto de perguntas reais dos estudantes (`backend/eval/perguntas.json`, 42 itens: 26 originais, 8 de acompanhamento e 8 de matriz e disciplinas, de ids `md-*`). Cada pergunta tem a resposta esperada e os fatos que a resposta precisa conter; há também perguntas fora do escopo, em que o correto é recusar. Um item pode ter um campo opcional `conversa`, com mensagens anteriores enviadas na mesma conversa antes da pergunta avaliada — simula uma pergunta de acompanhamento (ex.: "e para a matriz 2012?").
 
 ```bash
-# com o backend no ar
-python3 backend/eval/avaliar.py
+# com o backend no ar, a partir de backend/
+uv run python eval/avaliar.py --rodadas 3
 ```
 
-O script espera o backend ficar saudável (`/health`), faz cada pergunta em uma conversa nova, repete em falhas transitórias (como o erro 503 do Gemini) e informa a taxa de acerto por categoria. As respostas completas ficam em `backend/eval/resultados-<data>.json` para leitura, porque o critério automático (presença dos fatos-chave) é só uma triagem. Para ver o que a busca devolve para uma pergunta, use `uv run python eval/diagnosticar.py "pergunta"`.
+O script espera o backend ficar saudável (`/health`), faz cada pergunta em uma conversa nova, repete em falhas transitórias (como o erro 503 do Gemini) e informa a taxa de acerto por categoria. As respostas completas ficam em `backend/eval/resultados-<data>.json` para leitura, porque o critério automático (presença dos fatos-chave) é só uma triagem. Para ver o que a busca devolve para uma pergunta, use `uv run python eval/diagnosticar.py "pergunta"`; para comparar variantes do prompt em perguntas de acompanhamento com o mesmo contexto, `eval/diagnosticar_acompanhamento.py` (chama o Gemini).
+
+**Use uma chave separada para avaliar.** A cota grátis do Gemini é por projeto do Google, não por chave: avaliar com a chave da produção gasta a cota dela e derruba o site para os alunos (3 rodadas de 42 + 20 itens, com reescrita, passam fácil de 100 chamadas). `backend/eval/subir_backend_avaliacao.sh` sobe o backend local com uma chave de **outro projeto** e exige `GOOGLE_API_KEY_AVALIACAO` no ambiente; os limites de uso ficam relaxados só nessa execução.
+
+```bash
+export GOOGLE_API_KEY_AVALIACAO=...      # chave de um projeto Google separado
+./eval/subir_backend_avaliacao.sh        # terminal 1 (a partir de backend/)
+uv run python eval/avaliar.py --rodadas 3   # terminal 2, depois do bge-m3 carregar
+```
 
 ### Resultados
 
@@ -221,6 +249,16 @@ O script espera o backend ficar saudável (`/health`), faz cada pergunta em uma 
 | FAQ reorganizado em pares de pergunta e resposta | 24/26 | 92% |
 | Ajuste de uma seção do FAQ e do critério de uma pergunta | 25/26 | 96% |
 
+Medição atual (2026-12, índice com as notas de `conhecimento/`), **média de 3 rodadas** de cada conjunto (o Gemini varia de uma rodada para outra, então uma rodada só não decide nada):
+
+| Conjunto | Média de acertos | Taxa |
+| --- | --- | --- |
+| Desenvolvimento, 34 itens originais (26 + 8 de acompanhamento) | 33,3/34 | 98% |
+| Desenvolvimento, 8 itens de matriz e disciplinas (`md-*`) | 6,7/8 | 83% |
+| Held-out, 20 itens | 12,3/20 | 62% |
+
+Os conjuntos de desenvolvimento guiaram ajustes, então o número que mais se aproxima do uso real é o do held-out.
+
 As perguntas fora do escopo foram recusadas em todas as rodadas, e nenhuma resposta inventada foi identificada. Cada etapa corrigiu uma causa diferente: critério de avaliação, documentos que faltavam na base, busca e formato do conteúdo curado.
 
 **Limite desta medição:** o conjunto de 26 perguntas foi escrito a partir do FAQ, que agora faz parte da base. Ele mede bem se a busca encontra o que está indexado, mas **não** estima o desempenho com perguntas novas dos alunos. O critério de avaliação também foi ajustado entre algumas etapas, conforme os documentos oficiais e o FAQ foram sendo reconciliados. O próximo passo é um segundo conjunto, com perguntas que não saíram do FAQ.
@@ -229,7 +267,7 @@ As perguntas fora do escopo foram recusadas em todas as rodadas, e nenhuma respo
 
 ### Conjunto de avaliação separado (held-out)
 
-Os 26 (+ 8 de acompanhamento) itens acima são um **conjunto de desenvolvimento**: foram escritos a partir do FAQ e já guiaram ajustes de prompt, busca e conteúdo, então uma boa nota ali não garante o mesmo desempenho com perguntas novas. `backend/eval/perguntas_heldout.json` é um segundo conjunto — perguntas que o sistema nunca viu, escritas pelo Bruno ou por alunos reais (sem dados pessoais) — que **nunca** deve ser usado para ajustar prompt, FAQ, busca ou `K_BUSCA`/`K_CONTEXTO`. Qualquer item que motive uma correção é marcado como `"queimado": true` (continua no arquivo, como histórico, mas deixa de contar como resultado limpo na próxima rodada oficial).
+Os itens acima (26 + 8 de acompanhamento + 8 de matriz e disciplinas) são um **conjunto de desenvolvimento**: foram escritos a partir do FAQ e já guiaram ajustes de prompt, busca e conteúdo, então uma boa nota ali não garante o mesmo desempenho com perguntas novas. `backend/eval/perguntas_heldout.json` é um segundo conjunto — perguntas que o sistema nunca viu, escritas pelo Bruno ou por alunos reais (sem dados pessoais) — que **nunca** deve ser usado para ajustar prompt, FAQ, busca ou `K_BUSCA`/`K_CONTEXTO`. Qualquer item que motive uma correção é marcado como `"queimado": true` (continua no arquivo, como histórico, mas deixa de contar como resultado limpo na próxima rodada oficial).
 
 Schema igual ao de `perguntas.json`, mais:
 
@@ -251,7 +289,7 @@ Para rodar:
 uv run python eval/avaliar.py --arquivo eval/perguntas_heldout.json --rodadas 3
 ```
 
-**Primeira rodada oficial (2026-11-15, sem nenhum ajuste de prompt/busca/FAQ/K antes dela): 13/20 (65%, IC 95% Wilson [43%, 82%])** — bem abaixo dos 96% do conjunto de desenvolvimento, confirmando que esse número era otimista. Das 7 falhas, `eval/classificar_erros.py` e a revisão manual (PDFs de editais/calendário confirmados corretos pelo Bruno) encontraram 4 de busca/seleção (tipo a) e 3 de prompt/resposta mesmo com o contexto certo (tipo b) — maioria em busca/seleção, prioridade da próxima etapa (ver `docs/ROADMAP.md`, Etapa 3, para o detalhe de cada falha).
+**Primeira rodada oficial (2026-11-15, sem nenhum ajuste de prompt/busca/FAQ/K antes dela): 13/20 (65%, IC 95% Wilson [43%, 82%])** — bem abaixo dos 96% do conjunto de desenvolvimento, confirmando que esse número era otimista. Das 7 falhas, `eval/classificar_erros.py` e a revisão manual (PDFs de editais/calendário confirmados corretos pelo Bruno) encontraram 4 de busca/seleção (tipo a) e 3 de prompt/resposta mesmo com o contexto certo (tipo b) — maioria em busca/seleção, prioridade da etapa seguinte.
 
 `--rodadas N` repete a mesma lista de perguntas N vezes e relata a variação (média e desvio padrão dos acertos) entre rodadas. O relatório mostra o **intervalo de confiança de Wilson** ao lado da taxa simples — com 15 a 20 itens esse intervalo é largo (ex.: 7/8 acertos dá algo como 53%-98%), e é por isso: uma taxa pontual sozinha, com tão poucos itens, não diz muito sobre o desempenho real. Para entender cada erro, `eval/classificar_erros.py <resultado.json>` separa, para cada falha, se (a) a busca não achou o trecho certo, (b) o trecho estava no contexto e o modelo respondeu errado, ou (c) o documento nem está indexado — (d) gabarito errado nunca é automático, o script só reúne os dados para você decidir.
 
@@ -268,14 +306,27 @@ uv run python eval/avaliar.py --arquivo eval/perguntas_heldout.json --rodadas 3
 | `RAG_K_BUSCA` | Opcional. Trechos buscados no Qdrant (padrão: `8`) |
 | `RAG_K_CONTEXTO` | Opcional. Trechos enviados ao modelo, depois de remover duplicados (padrão: `5`) |
 | `LIMITE_MENSAGENS_POR_THREAD` | Opcional. Mensagens (pergunta + resposta) permitidas numa mesma conversa, para proteger a cota grátis do Gemini (padrão: `15`) |
+| `LIMITE_MENSAGENS_POR_MINUTO` | Opcional. Mensagens aceitas por minuto, somando todos os alunos, para respeitar o limite por minuto da cota do Gemini (padrão: `12`; `0` desliga; contado em memória, por processo) |
 | `LIMITE_MENSAGENS_POR_IP_POR_DIA` | Opcional. Mensagens aceitas por IP por dia (padrão: `50`) |
 | `TETO_MENSAGENS_POR_DIA` | Opcional. Teto global de mensagens aceitas por dia, somando todos os IPs (padrão: `400`) |
+| `RETENCAO_USO_DIARIO_DIAS` | Opcional. Dias de guarda do uso diário por IP (padrão: `30`; `0` = não apagar) |
+| `RETENCAO_FEEDBACK_DIAS` | Opcional. Dias de guarda do feedback (padrão: `180`; `0` = não apagar) |
+| `RETENCAO_SEM_RESPOSTA_DIAS` | Opcional. Dias de guarda das perguntas sem resposta (padrão: `180`; `0` = não apagar) |
+| `RETENCAO_HISTORICO_DIAS` | Opcional. Dias de guarda do histórico de conversa (padrão: `90`; `0` = não apagar) |
+| `GOOGLE_API_KEY_AVALIACAO` | Só para `eval/subir_backend_avaliacao.sh`. Chave Gemini de um projeto Google separado, para avaliar sem gastar a cota da produção |
 | `API_DOCS_HABILITADOS` | Opcional. Liga/desliga `/docs`, `/redoc` e `/openapi.json` (padrão: `true`; desligado em produção) |
 | `LOG_LEVEL` | Opcional. Nível de log do backend (padrão: `INFO`) |
 | `CORS_ORIGINS` | Opcional. Origens permitidas, separadas por vírgula (padrão: `http://localhost:3000`) |
 | `NEXT_PUBLIC_API_URL` | Opcional, no frontend. URL base da API (padrão: `http://localhost:8000`) |
 
-`DATABASE_URL` e `QDRANT_URL` são definidas pelo `docker-compose.yml` para a rede interna dos contêineres.
+`DATABASE_URL` e `QDRANT_URL` são definidas pelo `docker-compose.yml` para a rede interna dos contêineres. Os prazos `RETENCAO_*` são propostos e aguardam a revisão de LGPD.
+
+## Operação
+
+- **Retenção de dados (LGPD):** `backend/limpar_dados.py` apaga o que passou do prazo (`--dry-run` só conta). Rode com `docker compose exec -T backend python limpar_dados.py` e agende no cron do host (exemplo no docstring do script e em `docs/DEPLOY.md`).
+- **Backup:** `scripts/backup.sh [PASTA]` grava `pg_dump -Fc` do Postgres e um snapshot da coleção `cacic_docs`, mantendo as últimas `BACKUP_KEEP` cópias (padrão 7) em `BACKUP_DIR` (padrão `./backups`); em produção, `COMPOSE_FILE=docker-compose.prod.yml scripts/backup.sh`. `scripts/restaurar_backup.sh PASTA` testa a restauração em contêineres temporários e confere as contagens (validado em 2026-12-09: 1258 pontos e todas as tabelas). **Pendente:** o destino remoto do backup ainda não foi definido; hoje ele fica no mesmo servidor.
+- **Deploy do índice:** o `docs/DEPLOY.md` descreve como levar o índice novo para a produção (`rsync` do `qdrant_data/` com o Qdrant parado, ou `adicionar_docs.py /conhecimento` dentro do contêiner).
+- **Infraestrutura:** o Qdrant está fixado em `qdrant/qdrant:v1.19.2`, e Qdrant e backend têm healthcheck; o backend espera o Qdrant saudável.
 
 ## API
 
@@ -288,7 +339,7 @@ uv run python eval/avaliar.py --arquivo eval/perguntas_heldout.json --rodadas 3
 - `thread_id`: identificador da sessão (de 8 a 64 caracteres: letras, números, `_` e `-`). O frontend gera um UUID por navegador, e cada `thread_id` tem o próprio histórico.
 - `message`: de 1 a 2000 caracteres.
 
-A resposta é um fluxo `text/event-stream`. Cada evento tem o formato `data: "<token como string JSON>"`, e o fim do fluxo é sinalizado por `data: [DONE]`. Se ocorrer uma falha durante a geração, o servidor envia um evento `event: error` com uma mensagem genérica (o detalhe técnico fica só no log) e encerra com `[DONE]`. Se a conversa já atingiu `LIMITE_MENSAGENS_POR_THREAD`, o servidor envia `event: limite` em vez de gerar uma resposta. Se o IP já atingiu `LIMITE_MENSAGENS_POR_IP_POR_DIA` ou o dia já atingiu `TETO_MENSAGENS_POR_DIA`, o servidor envia `event: bloqueado`.
+A resposta é um fluxo `text/event-stream`. Cada evento tem o formato `data: "<token como string JSON>"`, e o fim do fluxo é sinalizado por `data: [DONE]`. Se ocorrer uma falha durante a geração, o servidor envia um evento `event: error` com uma mensagem genérica (o detalhe técnico fica só no log) e encerra com `[DONE]`. Se a conversa já atingiu `LIMITE_MENSAGENS_POR_THREAD`, o servidor envia `event: limite` em vez de gerar uma resposta. Se o IP já atingiu `LIMITE_MENSAGENS_POR_IP_POR_DIA` ou o dia já atingiu `TETO_MENSAGENS_POR_DIA`, o servidor envia `event: bloqueado`. Se o limite por minuto (`LIMITE_MENSAGENS_POR_MINUTO`) foi atingido, envia `event: ocupado` (tente de novo em instantes). Se o Gemini responder com cota esgotada (429), envia `event: cota`. Quando a chamada ao Gemini falha, o contador diário é estornado, para um erro do serviço não gastar a cota do aluno.
 
 Também há `GET /health`, que responde `{"status": "ok"}`.
 
@@ -308,8 +359,8 @@ Também há `GET /health`, que responde `{"status": "ok"}`.
 - **Erros sem vazamento:** exceções internas vão para o log; o cliente recebe só uma mensagem genérica.
 - **Reescrita da pergunta de busca:** antes de buscar no Qdrant, uma pergunta de acompanhamento ("e para a matriz 2012?") é reescrita numa versão independente usando o histórico da conversa — só para a busca; o prompt de resposta continua vendo as mensagens originais. Usa um cliente Gemini dedicado (mesmos modelos principal/reserva, saída bem menor), com uma tag própria nos eventos do LangGraph para a rota de SSE não repassar esses tokens ao cliente nem confundir essa chamada interna com uma troca para o modelo de reserva. Qualquer falha ou saída vazia cai para a pergunta original.
 - **Limite por conversa:** com orçamento zero, o limite de `LIMITE_MENSAGENS_POR_THREAD` não é sobre custo, é sobre não esgotar a cota grátis do Gemini. A rota confere o tamanho da conversa com `app_grafo.aget_state(config)` (lê o checkpoint sem rodar nenhum nó do grafo) antes de gerar qualquer resposta; ao atingir o limite, envia o evento SSE `limite` sem nenhuma chamada ao Gemini. O frontend mostra "Nova conversa" nesse caso (não "Tentar novamente", que só repetiria a mesma pergunta) e desabilita a caixa de texto até o aluno clicar.
-- **Limite por IP e teto diário global:** o limite por conversa é fácil de burlar (o botão "Nova conversa" gera outro `thread_id`), e a cota do Gemini (free tier) é compartilhada por toda a chave de API, não por aluno. `backend/limites.py` guarda, por dia, quantas mensagens cada IP mandou e o total aceito (uma linha-sentinela `__global__` na mesma tabela, incrementada com o mesmo `UPSERT ... RETURNING` atômico usado pelo IP — sem `SELECT SUM` sujeito a corrida). O IP vem de `X-Forwarded-For` em produção (confiável porque o Caddy é o único ponto de entrada e não repassa o header que o cliente tentar forjar) ou da conexão direta em desenvolvimento. O contador global conta em dobro uma pergunta de acompanhamento (custa uma chamada extra ao Gemini, para reescrever a busca) — erra para o lado seguro, nunca subconta chamadas reais. Falha ao acessar o Postgres deixa passar (o checkpointer já depende dele; se estiver fora do ar, o chat já não funciona de qualquer jeito). Excedendo qualquer um dos dois limites, o servidor envia `event: bloqueado`; o frontend desabilita a caixa de texto sem oferecer nenhum botão de ação (nem "tentar de novo" nem "nova conversa" ajudam nesse caso).
-- **Headers de segurança e superfície mínima:** auditoria de segurança (2026-11-19, ver `docs/ROADMAP.md`) confirmou proteção real contra SQL injection, XSS, falsificação de IP e acesso direto a portas internas — mas identificou três pontos de hardening, todos corrigidos. O `Caddyfile` agora envia `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options` e `X-Frame-Options`; os headers `Server` (uvicorn, via `--no-server-header`) e `X-Powered-By` (Next.js, via `poweredByHeader: false`) deixaram de anunciar a stack; e `/docs`/`/redoc`/`/openapi.json` do FastAPI, que só não vazavam por não estarem sob `/api/*` no roteamento do Caddy, agora são desligados explicitamente em produção por `API_DOCS_HABILITADOS=false`, em vez de depender desse acaso.
+- **Limite por IP e teto diário global:** o limite por conversa é fácil de burlar (o botão "Nova conversa" gera outro `thread_id`), e a cota do Gemini (free tier) é compartilhada por toda a chave de API, não por aluno. `backend/limites.py` guarda, por dia, quantas mensagens cada IP mandou e o total aceito (uma linha-sentinela `__global__` na mesma tabela, incrementada com o mesmo `UPSERT ... RETURNING` atômico usado pelo IP — sem `SELECT SUM` sujeito a corrida). O IP vem de `X-Forwarded-For` em produção (confiável porque o Caddy é o único ponto de entrada e não repassa o header que o cliente tentar forjar) ou da conexão direta em desenvolvimento. O contador global conta em dobro uma pergunta de acompanhamento (custa uma chamada extra ao Gemini, para reescrever a busca) — erra para o lado seguro, nunca subconta chamadas reais. Falha ao acessar o Postgres na checagem deixa passar (fail-open: o checkpointer já depende dele; se estiver fora do ar, o chat já não funciona de qualquer jeito). Um limite por minuto global, em memória (`api/limite_minuto.py`), protege o RPM da cota; vale por processo, então com mais de um worker o limite efetivo se multiplica. Se um dia houver Cloudflare ou outro proxy na frente do Caddy, é preciso configurar `trusted_proxies` no Caddy, senão todos os alunos viram um IP ou o IP fica forjável. Excedendo qualquer um dos dois limites, o servidor envia `event: bloqueado`; o frontend desabilita a caixa de texto sem oferecer nenhum botão de ação (nem "tentar de novo" nem "nova conversa" ajudam nesse caso).
+- **Headers de segurança e superfície mínima:** auditoria de segurança (2026-11-19) confirmou proteção real contra SQL injection, XSS, falsificação de IP e acesso direto a portas internas — mas identificou três pontos de hardening, todos corrigidos. O `Caddyfile` agora envia `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options` e `X-Frame-Options`; os headers `Server` (uvicorn, via `--no-server-header`) e `X-Powered-By` (Next.js, via `poweredByHeader: false`) deixaram de anunciar a stack; e `/docs`/`/redoc`/`/openapi.json` do FastAPI, que só não vazavam por não estarem sob `/api/*` no roteamento do Caddy, agora são desligados explicitamente em produção por `API_DOCS_HABILITADOS=false`, em vez de depender desse acaso.
 - **PyTorch sem CUDA:** `sentence-transformers` (usado pelo `HuggingFaceEmbeddings`/bge-m3) traz o `torch` como dependência transitiva, e por padrão o PyPI resolve a build com suporte a GPU — ~4GB de pacotes `nvidia-*`/`triton` que nunca são usados num servidor sem GPU, e que já causaram falha de build em produção por falta de espaço em disco. `pyproject.toml` declara `torch` como dependência direta (necessário para `[tool.uv.sources]` valer — não tem efeito em dependências transitivas) apontando para o índice `https://download.pytorch.org/whl/cpu`. Reduz o `.venv` de ~5,9GB para ~1,5GB, sem nenhuma mudança de comportamento (o projeto sempre rodou em CPU).
 - **Deploy e HTTPS sem configuração manual de certificado:** produção roda em `docker-compose.prod.yml` (Dockerfiles multi-stage, sem bind mount de código) atrás do Caddy, que também resolve CORS ao servir frontend e backend (`/api/*`) no mesmo host. Usar um nome de domínio (em vez de `:80`) no `Caddyfile` já é suficiente para o Caddy provisionar e renovar o certificado Let's Encrypt sozinho, por HTTP-01 — nenhuma outra configuração de TLS é necessária. Hospedado hoje numa VPS Hetzner Cloud; o `docs/DEPLOY.md` não depende de provedor ou arquitetura específicos (testado em Ubuntu/x86_64, mas vale para qualquer VM Linux com Docker).
 
@@ -318,15 +369,20 @@ Também há `GET /health`, que responde `{"status": "ok"}`.
 - **503 do Gemini (mitigado):** a API pode responder `503 UNAVAILABLE` em momentos de alta demanda. Antes do primeiro token, o backend falha rápido e troca para o `GEMINI_FALLBACK_MODEL`, sem o aluno perceber. Se a troca acontecer depois de tokens já enviados, a rota emite um evento SSE `reset` e o frontend descarta o texto parcial antes de mostrar a resposta da reserva. Se tudo falhar, o frontend mostra uma mensagem amigável com o botão "Tentar novamente" (que reenvia a última pergunta; o histórico salvo no servidor pode manter a pergunta repetida, o que não afeta a resposta).
 - Documentos oficiais mais antigos podem contradizer práticas atuais; a base só reflete o que está indexado, e o FAQ é a referência para procedimentos recentes.
 - A busca é apenas semântica (densa), e a pontuação de similaridade entre trechos relevantes e irrelevantes é próxima, o que pede um reranker em perguntas mais difíceis. Busca híbrida (BM25 + densa) foi testada e revertida: piorou a avaliação sem corrigir os casos-alvo, porque a pergunta do aluno costuma não repetir o vocabulário do trecho certo (ex.: pergunta diz "documento", resposta diz "laudo médico") — o mesmo descompasso que o BM25 também não resolve.
-- O conjunto de avaliação é pequeno e foi derivado do FAQ (ver a seção de Avaliação).
+- O conjunto de avaliação é pequeno e foi derivado do FAQ e das notas (ver a seção de Avaliação); o held-out, com 20 itens, tem um intervalo de confiança largo.
 - Em pelo menos um caso de acompanhamento (`fu-estagio-disciplina`), a busca encontrou o trecho certo em 1º lugar e ainda assim o modelo recusou: um problema de prompt/geração de resposta, não de recuperação.
 
 ## Próximos passos
 
 - Reranker ou expansão de consulta (HyDE/multi-query), para o descompasso de vocabulário entre pergunta e resposta que a divisão por artigo não resolveu — uma primeira tentativa de busca híbrida (BM25 + densa) piorou a avaliação sem corrigir os casos-alvo (ver "Limitações conhecidas").
 - Número da página do PDF junto da fonte nas respostas (hoje só o nome do documento).
-- Integrar ou consolidar os módulos de `data_pipeline/` (chunking semântico, reranker).
+- Testar o reranker guardado em `data_pipeline/reranker.py` no backend (e decidir o destino do restante de `data_pipeline/`, que não é usado).
+- Definir o destino remoto do backup.
 
 ## Autor
 
 **Bruno Cardoso de Jesus** · Ciência da Computação, UESC
+
+## Licença
+
+Código sob a licença MIT (veja [`LICENSE`](LICENSE)). A licença cobre o código, não os documentos institucionais da UESC usados como fonte.

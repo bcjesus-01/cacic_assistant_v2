@@ -53,6 +53,23 @@ def contem(texto: str, alternativa: str) -> bool:
     return alt in texto
 
 
+EVENTOS_DE_ERRO = {"error", "cota", "ocupado", "limite", "bloqueado"}
+
+
+def classificar_dado(evento: str | None, dado: str) -> tuple[str, str]:
+    """Interpreta um `data:` SSE. Devolve ("texto", token), ("erro", "") ou ("ignorar", "").
+    Só o evento padrão (sem nome ou "message") vira resposta; error/cota/ocupado são erro."""
+    if evento in EVENTOS_DE_ERRO:
+        return "erro", ""
+    if evento not in (None, "message"):
+        return "ignorar", ""
+    try:
+        valor = json.loads(dado)
+    except json.JSONDecodeError:
+        valor = dado
+    return ("texto", valor) if isinstance(valor, str) else ("ignorar", "")
+
+
 def perguntar(api: str, thread_id: str, pergunta: str, timeout: int) -> tuple[str, bool]:
     """Envia a pergunta nessa thread e devolve (resposta completa, houve_erro)."""
     corpo = json.dumps({"thread_id": thread_id, "message": pergunta}).encode()
@@ -71,16 +88,11 @@ def perguntar(api: str, thread_id: str, pergunta: str, timeout: int) -> tuple[st
                 dado = linha[5:].strip()
                 if dado == "[DONE]":
                     break
-                try:
-                    valor = json.loads(dado)
-                except json.JSONDecodeError:
-                    valor = dado
-                if evento == "error":
+                tipo, texto = classificar_dado(evento, dado)
+                if tipo == "erro":
                     erro = True
-                # Eventos nomeados que não são texto da resposta (ex.: "fontes", uma lista)
-                # não entram na resposta acumulada — só os tokens de texto normais.
-                if isinstance(valor, str):
-                    partes.append(valor)
+                elif tipo == "texto":
+                    partes.append(texto)
             elif linha == "":
                 evento = None
     return "".join(partes), erro

@@ -32,7 +32,13 @@ def selecionar(documentos: list, limite: int) -> list:
 
 
 def nome_fonte(metadata: dict | None) -> str:
-    """'data/Perguntas_Frequentes_CACIC.pdf' -> 'Perguntas Frequentes CACIC'."""
+    """Rótulo legível: o 'titulo' da nota, se houver; senão o nome do arquivo.
+
+    'data/Perguntas_Frequentes_CACIC.pdf' -> 'Perguntas Frequentes CACIC'.
+    """
+    titulo = (metadata or {}).get("titulo")
+    if titulo and str(titulo).strip():
+        return str(titulo).strip()
     fonte = (metadata or {}).get("fonte") or "documento"
     base = os.path.splitext(os.path.basename(str(fonte)))[0]
     return base.replace("_", " ").strip() or "documento"

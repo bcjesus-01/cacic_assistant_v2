@@ -1,4 +1,6 @@
 import os
+import sys
+from pathlib import Path
 import asyncio
 from dotenv import load_dotenv
 import pymupdf4llm  # A biblioteca especializada em LLMs e RAG
@@ -9,6 +11,7 @@ from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams
 
+from ingestao import fonte_da_nota, listar_notas, substituido_por_nota, trechos_da_nota
 from regulamentos import DOCUMENTOS_POR_ARTIGO, secoes_por_artigo
 from versionamento import calcular_hash, salvar_manifesto
 
@@ -16,10 +19,20 @@ load_dotenv()
 QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 COLLECTION_NAME = "cacic_docs"
 MANIFESTO = "data/.manifesto_documentos.json"
+RAIZ_REPO = Path(__file__).resolve().parent.parent
+PASTA_NOTAS = RAIZ_REPO / "conhecimento"
 
 async def executar_pipeline_etl():
+    # Antes de qualquer coisa (e muito antes de apagar a coleção): sem notas, aborta.
+    try:
+        notas = listar_notas(PASTA_NOTAS)
+    except FileNotFoundError as e:
+        sys.exit(f"Erro crítico: {e}. Monte ./conhecimento no contêiner (ver docker-compose).")
+    if not notas:
+        sys.exit(f"Erro crítico: nenhuma nota .md com frontmatter em {PASTA_NOTAS}. Abortando ETL.")
+
     print("1. Lendo documentos para Markdown com pymupdf4llm (Alta Fidelidade)...")
-    arquivos_pdf = [f"data/{f}" for f in os.listdir("data") if f.endswith(".pdf")]
+    arquivos_pdf = [f"data/{f}" for f in os.listdir("data") if f.endswith(".pdf") and not substituido_por_nota(f)]
 
     documentos_brutos = []
     arquivos_processados = []
@@ -41,6 +54,16 @@ async def executar_pipeline_etl():
             print(f"      [ERRO] Falha ao processar {arquivo}: {e}")
 
     print(f"   Total de PDFs mapeados: {len(documentos_brutos)}")
+
+    print("   Lendo as notas de conhecimento/ (substituem o fluxograma e os RESULTADO_*)...")
+    manifesto_notas = {}
+    for nota in notas:
+        texto = nota.read_text(encoding="utf-8")
+        fonte = fonte_da_nota(nota, RAIZ_REPO)
+        for trecho, metadata in trechos_da_nota(texto, fonte):
+            documentos_brutos.append(Document(page_content=trecho, metadata=metadata))
+        manifesto_notas[fonte] = calcular_hash(str(nota))
+    print(f"   Notas lidas: {len(manifesto_notas)}")
 
     if not documentos_brutos:
         print("Erro crítico: Abortando ETL.")
@@ -76,6 +99,7 @@ async def executar_pipeline_etl():
         collection_name=COLLECTION_NAME,
     )
     manifesto = {os.path.basename(a): calcular_hash(a) for a in arquivos_processados}
+    manifesto.update(manifesto_notas)
     salvar_manifesto(MANIFESTO, manifesto)
     print("🚀 ETL DE ALTA QUALIDADE CONCLUÍDO!")
 
