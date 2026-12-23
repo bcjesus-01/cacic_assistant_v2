@@ -382,3 +382,7 @@ Também há `GET /health`, que responde `{"status": "ok"}`.
 ## Autor
 
 **Bruno Cardoso de Jesus** · Ciência da Computação, UESC
+
+## Licença
+
+Código sob a licença MIT (veja [`LICENSE`](LICENSE)). A licença cobre o código, não os documentos institucionais da UESC usados como fonte.
