@@ -309,8 +309,8 @@ uv run python eval/avaliar.py --arquivo eval/perguntas_heldout.json --rodadas 3
 | `LIMITE_MENSAGENS_POR_MINUTO` | Opcional. Mensagens aceitas por minuto, somando todos os alunos, para respeitar o limite por minuto da cota do Gemini (padrão: `12`; `0` desliga; contado em memória, por processo) |
 | `LIMITE_MENSAGENS_POR_IP_POR_DIA` | Opcional. Mensagens aceitas por IP por dia (padrão: `50`) |
 | `TETO_MENSAGENS_POR_DIA` | Opcional. Teto global de mensagens aceitas por dia, somando todos os IPs (padrão: `400`) |
-| `RETENCAO_USO_DIARIO_DIAS` | Opcional. Dias de guarda do uso diário por IP (padrão: `30`; `0` = não apagar) |
-| `RETENCAO_FEEDBACK_DIAS` | Opcional. Dias de guarda do feedback (padrão: `180`; `0` = não apagar) |
+| `RETENCAO_USO_DIARIO_DIAS` | Opcional. Dias de guarda do uso diário por IP (padrão: `10`; `0` = não apagar) |
+| `RETENCAO_FEEDBACK_DIAS` | Opcional. Dias de guarda do feedback (padrão: `60`; `0` = não apagar) |
 | `RETENCAO_SEM_RESPOSTA_DIAS` | Opcional. Dias de guarda das perguntas sem resposta (padrão: `180`; `0` = não apagar) |
 | `RETENCAO_HISTORICO_DIAS` | Opcional. Dias de guarda do histórico de conversa (padrão: `90`; `0` = não apagar) |
 | `GOOGLE_API_KEY_AVALIACAO` | Só para `eval/subir_backend_avaliacao.sh`. Chave Gemini de um projeto Google separado, para avaliar sem gastar a cota da produção |
@@ -319,7 +319,7 @@ uv run python eval/avaliar.py --arquivo eval/perguntas_heldout.json --rodadas 3
 | `CORS_ORIGINS` | Opcional. Origens permitidas, separadas por vírgula (padrão: `http://localhost:3000`) |
 | `NEXT_PUBLIC_API_URL` | Opcional, no frontend. URL base da API (padrão: `http://localhost:8000`) |
 
-`DATABASE_URL` e `QDRANT_URL` são definidas pelo `docker-compose.yml` para a rede interna dos contêineres. Os prazos `RETENCAO_*` são propostos e aguardam a revisão de LGPD.
+`DATABASE_URL` e `QDRANT_URL` são definidas pelo `docker-compose.yml` para a rede interna dos contêineres. Os prazos `RETENCAO_*` ainda passam pela revisão formal de LGPD.
 
 ## Operação
 

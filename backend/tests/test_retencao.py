@@ -9,7 +9,12 @@ AGORA = datetime(2026, 12, 9, 12, 0, tzinfo=FUSO)
 
 def test_padroes_quando_env_vazio():
     assert prazos_do_env({}) == PADROES
-    assert PADROES["RETENCAO_USO_DIARIO_DIAS"] == 30
+    assert PADROES == {
+        "RETENCAO_USO_DIARIO_DIAS": 10,
+        "RETENCAO_FEEDBACK_DIAS": 60,
+        "RETENCAO_SEM_RESPOSTA_DIAS": 180,
+        "RETENCAO_HISTORICO_DIAS": 90,
+    }
 
 
 def test_env_sobrescreve():
@@ -36,8 +41,8 @@ def test_comandos_padrao():
     ]
     uso = ls[0]
     assert uso.sql_apagar == "DELETE FROM uso_diario WHERE dia < %s"
-    assert uso.params == (date(2026, 11, 9),)
-    assert ls[1].params == (AGORA - timedelta(days=180),)
+    assert uso.params == (date(2026, 11, 29),)
+    assert ls[1].params == (AGORA - timedelta(days=60),)
     assert ls[1].sql_contar == "SELECT count(*) FROM feedback WHERE criado_em < %s"
     # checkpoints por último: as outras tabelas o consultam
     assert ls[-1].tabela == "checkpoints"
